@@ -4,6 +4,7 @@ import '../../core/services/api_client.dart';
 import '../../core/services/ledger_service.dart';
 import '../../core/theme/colors.dart';
 import '../../core/widgets/glass_card.dart';
+import '../../core/widgets/howlat_mark.dart';
 import '../../models/summary.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -98,23 +99,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF2563EB), Color(0xFF0284C7)],
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF2563EB).withValues(alpha: 0.4),
-                                      blurRadius: 16,
-                                    ),
-                                  ],
-                                ),
-                                child: const Icon(LucideIcons.wallet, color: Colors.white, size: 20),
-                              ),
+                              const HowlatMark(size: 40),
                               const SizedBox(width: 12),
                               const Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

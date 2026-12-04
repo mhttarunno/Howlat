@@ -1,10 +1,11 @@
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import {
   ArrowDownLeft, ArrowUpRight, BarChart3, Bell, ChevronDown, HandCoins, LayoutDashboard, LogOut, Menu, Moon, Plus,
-  ReceiptText, Search, Settings as SettingsIcon, Sun, UserPlus, Users, Wallet, type LucideIcon,
+  ReceiptText, Search, Settings as SettingsIcon, Sun, UserPlus, Users, type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { HowlatLogo } from '@/components/Logo'
 import { Avatar, Money } from '@/components/shared'
 import { Badge, Button, Dialog } from '@/components/ui/primitives'
 import { ActionsProvider, useActions } from '@/context/actions'
@@ -40,14 +41,8 @@ export function AppLayout() {
 
 function Logo() {
   return (
-    <Link to="/" className="group flex items-center gap-3 transition-opacity hover:opacity-90" aria-label="Howlat home">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#2563EB] to-[#0284C7] shadow-[0_0_16px_rgba(37,99,235,0.45)] ring-1 ring-white/20">
-        <Wallet className="h-[18px] w-[18px] text-white" />
-      </span>
-      <div className="flex flex-col">
-        <span className="text-[17px] font-bold tracking-tight text-foreground">Howlat</span>
-        <span className="hidden text-[10px] font-medium tracking-wider text-muted-foreground uppercase lg:block">Fintech Ledger</span>
-      </div>
+    <Link to="/" className="group transition-opacity hover:opacity-90" aria-label="Howlat home">
+      <HowlatLogo size={36} taglineClassName="hidden lg:block" />
     </Link>
   )
 }

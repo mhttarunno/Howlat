@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CheckCircle2, ShieldCheck, Wallet } from 'lucide-react'
+import { CheckCircle2, ShieldCheck } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { handleSubmitError } from '@/components/forms/helpers'
+import { HowlatLogo } from '@/components/Logo'
 import { MoneyExchangeAnimation } from '@/components/MoneyExchangeAnimation'
 import { Button, Field, Input, PasswordInput } from '@/components/ui/primitives'
 import { useAuth } from '@/context/auth'
@@ -32,11 +33,9 @@ function AuthShell({ title, subtitle, children, footer }: { title: string; subti
         {/* Content Container (Horizontally Centered & Symmetrical) */}
         <div className="relative z-10 w-full max-w-xl mx-auto flex flex-col items-center justify-between text-center min-h-full py-4">
           {/* 1. Header & Branding (Centered) */}
-          <div className="branding-enter flex items-center justify-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-tr from-[#2563EB] to-[#0284C7] shadow-[0_0_24px_rgba(37,99,235,0.5)] ring-1 ring-white/20">
-              <Wallet className="h-5 w-5 text-white" />
-            </span>
-            <span className="text-2xl font-extrabold tracking-tight text-white">Howlat</span>
+          <div className="branding-enter flex items-center justify-center">
+            {/* Dark showcase panel: force the wordmark white regardless of the active theme. */}
+            <HowlatLogo size={48} tagline={null} wordClassName="text-white" />
           </div>
 
           {/* 2. Hero Section (Centered) */}
@@ -97,12 +96,7 @@ function AuthShell({ title, subtitle, children, footer }: { title: string; subti
         <div className="relative z-10 w-full max-w-md">
           {/* Mobile Centered Brand & Hero (Visible on small screens) */}
           <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-[#2563EB] to-[#0284C7] shadow-[0_0_16px_rgba(37,99,235,0.45)] text-white">
-                <Wallet className="h-5 w-5" />
-              </span>
-              <span className="text-2xl font-bold tracking-tight text-foreground">Howlat</span>
-            </div>
+            <HowlatLogo size={42} tagline={null} />
             <p className="mt-2 text-xs text-muted-foreground">
               Every taka accounted for · Double-entry personal ledger
             </p>
