@@ -1,11 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Howlat brand mark.
 ///
-/// An "H" monogram: two pillars — the two sides of every loan — with a beam
-/// running through them that comes to a point at both ends. Money goes out,
-/// money comes back, and the glyph stays mirror-symmetric because a ledger
-/// that does not balance is not a ledger.
+/// A split coin: one coin cut down the middle, its halves slid past each
+/// other. One half is what you lent, the other what you borrowed; they are
+/// identical under a 180-degree turn, because both sides of a loan are the
+/// same money.
 ///
 /// The geometry is authored on the same 48x48 grid as the web mark
 /// (`frontend/src/components/Logo.tsx` and `frontend/public/logo-mark.svg`);
@@ -41,21 +43,12 @@ class HowlatMark extends StatelessWidget {
 class _HowlatMarkPainter extends CustomPainter {
   const _HowlatMarkPainter();
 
-  /// The two pillars, as [left, top, width, height] on the 48x48 grid.
-  static const List<List<double>> _pillars = [
-    [12.2, 11.0, 4.4, 26.0],
-    [31.4, 11.0, 4.4, 26.0],
-  ];
+  /// Radius of the coin on the 48x48 grid, before the corner-rounding stroke.
+  static const double _radius = 11.3;
 
-  /// The beam's outline on the same grid: body corners then arrow points.
-  static const List<Offset> _beam = [
-    Offset(11.6, 22.7),
-    Offset(36.4, 22.7),
-    Offset(40.3, 24.0),
-    Offset(36.4, 25.3),
-    Offset(11.6, 25.3),
-    Offset(7.7, 24.0),
-  ];
+  /// Centre of each half's cut edge on the same grid: left half, right half.
+  static const Offset _left = Offset(22.1, 20.5);
+  static const Offset _right = Offset(25.9, 27.5);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -88,23 +81,19 @@ class _HowlatMarkPainter extends CustomPainter {
         ).createShader(tile),
     );
 
-    final ink = Paint()..color = Colors.white;
-    for (final p in _pillars) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(p[0] * s, p[1] * s, p[2] * s, p[3] * s),
-          Radius.circular(p[2] / 2 * s),
-        ),
-        ink,
-      );
-    }
-
-    final beam = Path()..addPolygon([for (final o in _beam) Offset(o.dx * s, o.dy * s)], true);
-    canvas.drawPath(beam, ink);
-    // Stroking the beam in its own colour rounds the arrow points, so they
-    // match the pillars' rounded caps — the same trick the SVG uses.
+    // Angles run clockwise from 3 o'clock: the left half sweeps bottom to top,
+    // the right half top to bottom.
+    Rect coin(Offset c) => Rect.fromCircle(center: c * s, radius: _radius * s);
+    final halves = Path()
+      ..addArc(coin(_left), math.pi / 2, math.pi)
+      ..close()
+      ..addArc(coin(_right), -math.pi / 2, math.pi)
+      ..close();
+    canvas.drawPath(halves, Paint()..color = Colors.white);
+    // Stroking the halves in their own colour rounds the corners where the cut
+    // meets the rim, the same trick the SVG uses.
     canvas.drawPath(
-      beam,
+      halves,
       Paint()
         ..color = Colors.white
         ..style = PaintingStyle.stroke

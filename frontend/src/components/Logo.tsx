@@ -2,39 +2,37 @@ import { useId } from 'react'
 import { cn } from '@/lib/utils'
 
 /* ───────── Howlat brand mark ─────────
-   An "H" monogram: two pillars — the two sides of every loan — with a beam
-   running through them that comes to a point at both ends. Money goes out,
-   money comes back. The glyph is mirror-symmetric on both axes, because a
-   ledger that does not balance is not a ledger.
+   A split coin: one coin cut down the middle, its halves slid past each other.
+   One half is what you lent, the other what you borrowed. The halves are
+   identical under a 180° turn, because both sides of a loan are the same money.
 
    Everything is drawn on one 48×48 grid, so a single construction serves the
    16px favicon, the 36px navbar lockup and any print size without redrawing.
-   The beam is stroked in its own fill colour with a round join: that softens
-   the arrow points to match the pillars' rounded caps.
+   Each half is stroked in its own fill colour with a round join, which softens
+   the corners where the cut meets the rim.
 
    Keep these numbers in sync with public/favicon.svg, public/logo-mark.svg,
    public/logo-wordmark.svg, ../../assets/banner.svg and the Flutter port in
    mobile/lib/core/widgets/howlat_mark.dart.
 */
 
-/** The monogram itself, inked in `currentColor` on the shared 48×48 grid. */
+/** The split coin itself, inked in `currentColor` on the shared 48×48 grid. */
 const GLYPH = (
   <g fill="currentColor" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
-    <rect x="12.2" y="11" width="4.4" height="26" rx="2.2" stroke="none" />
-    <rect x="31.4" y="11" width="4.4" height="26" rx="2.2" stroke="none" />
-    <path d="M11.6 22.7H36.4L40.3 24L36.4 25.3H11.6L7.7 24Z" />
+    <path d="M22.1 9.2A11.3 11.3 0 0 0 22.1 31.8Z" />
+    <path d="M25.9 16.2A11.3 11.3 0 0 1 25.9 38.8Z" />
   </g>
 )
 
-/** Tight box around the monogram, used by the frameless variant. */
+/** Tight box around the split coin, used by the frameless variant. */
 const GLYPH_VIEWBOX = '6 6 36 36'
 
 interface MarkProps {
   /** Rendered edge length in px. */
   size?: number
   /**
-   * `tile` — white monogram on the emerald brand tile (primary, default).
-   * `glyph` — frameless monogram in `currentColor`, for single-colour contexts.
+   * `tile` — white split coin on the emerald brand tile (primary, default).
+   * `glyph` — frameless split coin in `currentColor`, for single-colour contexts.
    */
   variant?: 'tile' | 'glyph'
   /** Accessible name. Omit to render the mark as decorative. */
