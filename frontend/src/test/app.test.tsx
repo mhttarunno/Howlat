@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { balances, baseRoutes, EMPTY_SUMMARY, entry, mockApi, page, person, renderApp } from './utils'
@@ -411,5 +411,72 @@ describe('session handling', () => {
     const { router } = renderApp('/people')
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(localStorage.getItem('howlat.token')).toBeNull()
+  })
+})
+
+describe('landing page', () => {
+  it('greets signed-out visitors at / with the introduction and a way to start', async () => {
+    mockApi({})
+    const { router } = renderApp('/', { authed: false })
+    expect(await screen.findByRole('heading', { level: 1, name: /every taka you lend/i })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/welcome')
+    expect(screen.getAllByRole('link', { name: /get started/i })[0]).toHaveAttribute('href', '/register')
+    expect(screen.getAllByRole('link', { name: /sign in|already have an account/i })[0]).toHaveAttribute('href', '/login')
+  })
+
+  it('offers signed-in visitors their ledger instead of sign-up', async () => {
+    mockApi({ ...baseRoutes() })
+    renderApp('/welcome')
+    expect((await screen.findAllByRole('link', { name: /open your ledger/i }))[0]).toHaveAttribute('href', '/')
+    expect(screen.queryByRole('link', { name: /get started/i })).not.toBeInTheDocument()
+  })
+
+  it('always shows in light mode, and gives the saved dark theme back on other pages', async () => {
+    const html = document.documentElement
+    localStorage.setItem('howlat.theme.v2', 'dark')
+    html.classList.add('dark')
+    mockApi({})
+    const { router } = renderApp('/welcome', { authed: false })
+    await screen.findByRole('heading', { level: 1, name: /every taka you lend/i })
+    expect(html.classList.contains('dark')).toBe(false)
+    expect(screen.queryByRole('button', { name: /switch to (dark|light) theme/i })).not.toBeInTheDocument()
+    expect(localStorage.getItem('howlat.theme.v2')).toBe('dark')
+
+    await act(() => router.navigate('/login'))
+    await screen.findByRole('heading', { name: /welcome back/i })
+    expect(html.classList.contains('dark')).toBe(true)
+    html.classList.remove('dark', 'light')
+  })
+})
+
+
+describe('language switch', () => {
+  it('switches the whole interface to Bangla, with Bangla digits, and remembers it', async () => {
+    mockApi(dashRoutes({ ...EMPTY_SUMMARY, outstanding_receivable: '200000.00', open_receivables: 2 }))
+    renderApp('/')
+    await screen.findByRole('heading', { name: 'Hello, Tanvir' })
+    await userEvent.click(screen.getAllByRole('button', { name: /switch to bangla/i })[0]!)
+    expect(await screen.findByRole('heading', { name: 'হ্যালো, Tanvir' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'প্রধান' })
+    expect(within(nav).getByRole('link', { name: 'লোকজন' })).toBeInTheDocument()
+    expect(screen.getByText('২টি খোলা · আপনি পাবেন')).toBeInTheDocument()
+    expect(screen.getAllByText('৳২,০০,০০০').length).toBeGreaterThan(0)
+    expect(localStorage.getItem('howlat.lang')).toBe('bn')
+    expect(document.documentElement.lang).toBe('bn')
+
+    await userEvent.click(screen.getAllByRole('button', { name: /switch to english/i })[0]!)
+    expect(await screen.findByRole('heading', { name: 'Hello, Tanvir' })).toBeInTheDocument()
+    expect(localStorage.getItem('howlat.lang')).toBe('en')
+  })
+
+  it('shows sign-in and its validation messages in Bangla', async () => {
+    mockApi({})
+    renderApp('/login', { authed: false })
+    await userEvent.click((await screen.findAllByRole('button', { name: /switch to bangla/i }))[0]!)
+    expect(await screen.findByRole('heading', { name: 'আবার স্বাগতম' })).toBeInTheDocument()
+    const form = screen.getByLabelText('ইমেইল').closest('form')!
+    await userEvent.click(within(form).getByRole('button', { name: 'সাইন ইন' }))
+    expect(await screen.findByText('আপনার ইমেইল দিন')).toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: /switch to english/i })[0]!)
   })
 })

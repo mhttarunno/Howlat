@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -49,7 +50,7 @@ export function LoanDialog({ type, personId, edit, onClose }: { type: LoanType; 
           id: edit.id, person_id: v.person_id, amount: v.amount.trim(), transaction_date: v.transaction_date,
           expected_date: v.expected_date || null, description: clean(v.description) ?? null, notes: clean(v.notes) ?? null,
         })
-        toast.success('Transaction updated')
+        toast.success(t('Transaction updated'))
       } else {
         await createLoan.mutateAsync({
           key: key.current,
@@ -72,41 +73,41 @@ export function LoanDialog({ type, personId, edit, onClose }: { type: LoanType; 
 
   const paid = edit?.paid_total
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={edit ? `Edit ${type === 'LENT' ? 'loan' : 'borrowing'}` : copy.title}
-      description={edit ? `Reference #${edit.ref}. Repayments are preserved in the ledger.` : undefined}>
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={edit ? (type === 'LENT' ? t('Edit loan') : t('Edit borrowing')) : t(copy.title)}
+      description={edit ? t('Reference #{ref}. Repayments are preserved in the ledger.', { ref: edit.ref }) : undefined}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <Field label={copy.person} required htmlFor="l-person" error={errors.person_id?.message}>
+        <Field label={t(copy.person)} required htmlFor="l-person" error={errors.person_id?.message}>
           <div className="flex gap-2">
             <Select id="l-person" aria-invalid={!!errors.person_id} {...register('person_id')}>
-              <option value="">{people.isLoading ? 'Loading…' : 'Select a person'}</option>
+              <option value="">{people.isLoading ? t('Loading…') : t('Select a person')}</option>
               {options.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
-            <Button variant="secondary" onClick={() => setAddingPerson(true)} className="shrink-0 font-medium">New person</Button>
+            <Button variant="secondary" onClick={() => setAddingPerson(true)} className="shrink-0 font-medium">{t('New person')}</Button>
           </div>
-          {people.isError && <p className="text-xs text-danger font-medium">Could not load people. Close and try again.</p>}
+          {people.isError && <p className="text-xs text-danger font-medium">{t('Could not load people. Close and try again.')}</p>}
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Amount" required htmlFor="l-amount" error={errors.amount?.message}>
+          <Field label={t('Amount')} required htmlFor="l-amount" error={errors.amount?.message}>
             <Input id="l-amount" inputMode="decimal" placeholder="0.00" autoComplete="off" aria-invalid={!!errors.amount} {...register('amount')} />
-            {paid && paid !== '0.00' && <p className="text-xs text-muted-foreground mt-1">Already repaid <Money value={paid} />. The amount cannot go below this.</p>}
+            {paid && paid !== '0.00' && <p className="text-xs text-muted-foreground mt-1">{t('Already repaid')} <Money value={paid} />{t('. The amount cannot go below this.')}</p>}
           </Field>
-          <Field label={copy.date} required htmlFor="l-date" error={errors.transaction_date?.message}>
+          <Field label={t(copy.date)} required htmlFor="l-date" error={errors.transaction_date?.message}>
             <Input id="l-date" type="date" max={watch('expected_date') || undefined} aria-invalid={!!errors.transaction_date} {...register('transaction_date')} />
           </Field>
         </div>
-        <Field label={`${copy.expected} (optional)`} htmlFor="l-exp" error={errors.expected_date?.message} hint="Used for upcoming and overdue reminders in the ledger.">
+        <Field label={t('{field} (optional)', { field: t(copy.expected) })} htmlFor="l-exp" error={errors.expected_date?.message} hint={t('Used for upcoming and overdue reminders in the ledger.')}>
           <Input id="l-exp" type="date" min={watch('transaction_date') || undefined} aria-invalid={!!errors.expected_date} {...register('expected_date')} />
         </Field>
-        <Field label="Description" htmlFor="l-desc" error={errors.description?.message}>
-          <Input id="l-desc" placeholder="e.g. Project financing or rent advance" autoComplete="off" {...register('description')} />
+        <Field label={t('Description')} htmlFor="l-desc" error={errors.description?.message}>
+          <Input id="l-desc" placeholder={t('e.g. Project financing or rent advance')} autoComplete="off" {...register('description')} />
         </Field>
-        <Field label="Notes" htmlFor="l-notes" error={errors.notes?.message}>
-          <Textarea id="l-notes" placeholder="Optional private notes…" {...register('notes')} />
+        <Field label={t('Notes')} htmlFor="l-notes" error={errors.notes?.message}>
+          <Textarea id="l-notes" placeholder={t('Optional private notes…')} {...register('notes')} />
         </Field>
         <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-end sm:gap-3.5">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={isSubmitting}>{edit ? 'Save changes' : copy.cta}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button>
+          <Button type="submit" loading={isSubmitting}>{edit ? t('Save changes') : copy.cta}</Button>
         </div>
       </form>
     </Dialog>

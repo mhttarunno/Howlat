@@ -10,6 +10,7 @@ import { formatDate, todayISO } from '@/utils/format'
 import { clean, repaymentSchema, toCents, type RepaymentForm } from '@/utils/validation'
 import type { LoanType } from '@/types'
 import { handleSubmitError } from './helpers'
+import { t } from '@/i18n'
 
 const METHODS = ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank transfer', 'Cheque', 'Other']
 
@@ -62,33 +63,33 @@ export function RepaymentDialog({ transactionId, personId, direction, onClose }:
     `${l.person_name} · ${l.entry_type === 'LENT' ? 'they owe you' : 'you owe them'} · ${l.description || formatDate(l.entry_date)}`
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Record repayment"
-      description="Repayments are stored separately; the original transaction amount is never altered.">
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={t('Record repayment')}
+      description={t('Repayments are stored separately; the original transaction amount is never altered.')}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <Field label="Which transaction?" required htmlFor="r-txn" error={errors.transaction_id?.message}>
+        <Field label={t('Which transaction?')} required htmlFor="r-txn" error={errors.transaction_id?.message}>
           <Select id="r-txn" aria-invalid={!!errors.transaction_id} {...register('transaction_id')}>
-            <option value="">{open.isLoading ? 'Loading…' : loans.length ? 'Select an open transaction' : 'No open transactions'}</option>
+            <option value="">{open.isLoading ? t('Loading…') : loans.length ? t('Select an open transaction') : t('No open transactions')}</option>
             {loans.map((l) => <option key={l.transaction_id} value={l.transaction_id}>{label(l)}</option>)}
           </Select>
-          {open.isError && <p className="text-xs text-danger font-medium">Could not load open transactions.</p>}
+          {open.isError && <p className="text-xs text-danger font-medium">{t('Could not load open transactions.')}</p>}
           {!open.isLoading && !open.isError && loans.length === 0 && (
-            <p className="text-xs text-muted-foreground mt-1">Nothing is outstanding right now, so there is nothing to repay.</p>
+            <p className="text-xs text-muted-foreground mt-1">{t('Nothing is outstanding right now, so there is nothing to repay.')}</p>
           )}
         </Field>
 
         {loan && (
-          <div className="rounded-xl border border-border/80 bg-card-elevated p-3.5 text-[13px] shadow-sm">
-            <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Original amount</span><Money value={loan.loan_amount} /></div>
-            <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Already repaid</span><Money value={loan.paid_total} /></div>
-            <div className="mt-1.5 flex justify-between border-t border-border/60 pt-1.5 font-bold">
-              <span className="text-foreground">Remaining</span>
+          <div className="rounded-xl bg-surface p-4 text-[13px]">
+            <div className="flex justify-between py-0.5"><span className="text-muted-foreground">{t('Original amount')}</span><Money value={loan.loan_amount} /></div>
+            <div className="flex justify-between py-0.5"><span className="text-muted-foreground">{t('Already repaid')}</span><Money value={loan.paid_total} /></div>
+            <div className="mt-1.5 flex justify-between border-t border-border pt-1.5 font-semibold">
+              <span className="text-foreground">{t('Remaining')}</span>
               <Money value={loan.outstanding} tone={loan.entry_type === 'LENT' ? 'receivable' : 'payable'} />
             </div>
           </div>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={loan?.entry_type === 'BORROWED' ? 'Amount you return' : 'Amount received'} required htmlFor="r-amount"
+          <Field label={loan?.entry_type === 'BORROWED' ? t('Amount you return') : t('Amount received')} required htmlFor="r-amount"
             error={errors.amount?.message ?? (exceeds ? 'This is more than the remaining balance' : undefined)}>
             <Input id="r-amount" inputMode="decimal" placeholder="0.00" autoComplete="off" aria-invalid={!!errors.amount || exceeds} {...register('amount')} />
             {loan && (
@@ -96,28 +97,28 @@ export function RepaymentDialog({ transactionId, personId, direction, onClose }:
                 type="button"
                 className="mt-1 text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer transition-colors"
                 onClick={() => setValue('amount', loan.outstanding, { shouldValidate: true })}>
-                Pay the full remaining balance
+                {t('Pay the full remaining balance')}
               </button>
             )}
           </Field>
-          <Field label="Repayment date" required htmlFor="r-date" error={errors.repayment_date?.message}>
+          <Field label={t('Repayment date')} required htmlFor="r-date" error={errors.repayment_date?.message}>
             <Input id="r-date" type="date" min={loan?.entry_date} aria-invalid={!!errors.repayment_date} {...register('repayment_date')} />
           </Field>
         </div>
-        <Field label="Payment method (optional)" htmlFor="r-method" error={errors.payment_method?.message}>
-          <Input id="r-method" list="pay-methods" autoComplete="off" placeholder="e.g. bKash, Bank transfer, Cash" {...register('payment_method')} />
+        <Field label={t('Payment method (optional)')} htmlFor="r-method" error={errors.payment_method?.message}>
+          <Input id="r-method" list="pay-methods" autoComplete="off" placeholder={t('e.g. bKash, Bank transfer, Cash')} {...register('payment_method')} />
           <datalist id="pay-methods">{METHODS.map((m) => <option key={m} value={m} />)}</datalist>
         </Field>
-        <Field label="Description" htmlFor="r-desc" error={errors.description?.message}>
-          <Input id="r-desc" placeholder="e.g. November installment" autoComplete="off" {...register('description')} />
+        <Field label={t('Description')} htmlFor="r-desc" error={errors.description?.message}>
+          <Input id="r-desc" placeholder={t('e.g. November installment')} autoComplete="off" {...register('description')} />
         </Field>
-        <Field label="Notes" htmlFor="r-notes" error={errors.notes?.message}>
-          <Textarea id="r-notes" placeholder="Optional private notes…" {...register('notes')} />
+        <Field label={t('Notes')} htmlFor="r-notes" error={errors.notes?.message}>
+          <Textarea id="r-notes" placeholder={t('Optional private notes…')} {...register('notes')} />
         </Field>
 
         <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-end sm:gap-3.5">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" loading={isSubmitting} disabled={exceeds}>Record repayment</Button>
+          <Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button>
+          <Button type="submit" variant="primary" loading={isSubmitting} disabled={exceeds}>{t('Record repayment')}</Button>
         </div>
       </form>
     </Dialog>

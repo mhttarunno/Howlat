@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AuthProvider } from '@/context/auth'
 import { ThemeProvider, useTheme } from '@/context/theme'
+import { LanguageProvider } from '@/i18n'
 import { router } from '@/routes'
 import { ApiError } from '@/services/api'
 import './index.css'
@@ -32,8 +33,11 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
-          <RouterProvider router={r} />
-          <ThemedToaster />
+          {/* Inside auth and the query cache, so switching language keeps you signed in and keeps loaded data. */}
+          <LanguageProvider>
+            <RouterProvider router={r} />
+            <ThemedToaster />
+          </LanguageProvider>
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

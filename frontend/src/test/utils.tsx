@@ -6,6 +6,7 @@ import { Toaster } from 'sonner'
 import { vi } from 'vitest'
 import { AuthProvider } from '@/context/auth'
 import { ThemeProvider } from '@/context/theme'
+import { LanguageProvider } from '@/i18n'
 import { routes } from '@/routes'
 import { ApiError } from '@/services/api'
 
@@ -69,7 +70,7 @@ export function renderApp(route = '/', { authed = true }: { authed?: boolean } =
   const router = createMemoryRouter(routes, { initialEntries: [route] })
   const utils = render(
     <QueryClientProvider client={client}>
-      <ThemeProvider><AuthProvider><RouterProvider router={router} /><Toaster /></AuthProvider></ThemeProvider>
+      <ThemeProvider><AuthProvider><LanguageProvider><RouterProvider router={router} /><Toaster /></LanguageProvider></AuthProvider></ThemeProvider>
     </QueryClientProvider>,
   )
   return { ...utils, router, client }
@@ -77,5 +78,5 @@ export function renderApp(route = '/', { authed = true }: { authed?: boolean } =
 
 export function renderUi(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={client}><ThemeProvider><AuthProvider>{ui}</AuthProvider></ThemeProvider></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><ThemeProvider><AuthProvider><LanguageProvider>{ui}</LanguageProvider></AuthProvider></ThemeProvider></QueryClientProvider>)
 }

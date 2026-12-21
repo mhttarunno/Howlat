@@ -1,4 +1,6 @@
 import { format, parseISO } from 'date-fns'
+import { bn } from 'date-fns/locale/bn'
+import { digits, getLang } from '@/i18n'
 import type { EntryType, Status } from '@/types'
 
 const SYMBOLS: Record<string, string> = { BDT: '৳', USD: '$', EUR: '€', GBP: '£', INR: '₹' }
@@ -26,7 +28,7 @@ function groupWestern(whole: string): string {
  * so there is no rounding or precision loss. Decimals are hidden when they are .00.
  */
 export function formatMoney(value: string | null | undefined, currency = 'BDT', opts: { sign?: boolean; alwaysDecimals?: boolean } = {}): string {
-  if (value == null || value === '') return `${SYMBOLS[currency] ?? ''}0`
+  if (value == null || value === '') return digits(`${SYMBOLS[currency] ?? ''}0`)
   const neg = value.startsWith('-')
   const [wholeRaw, fracRaw = ''] = value.replace('-', '').split('.')
   const whole = currency === 'BDT' || currency === 'INR' ? groupLakh(wholeRaw) : groupWestern(wholeRaw)
@@ -34,11 +36,17 @@ export function formatMoney(value: string | null | undefined, currency = 'BDT', 
   const showFrac = opts.alwaysDecimals || frac !== '00'
   const isZero = /^0*$/.test(wholeRaw) && /^0*$/.test(frac)
   const sign = neg && !isZero ? '-' : opts.sign && !isZero ? '+' : ''
-  return `${sign}${SYMBOLS[currency] ?? currency + ' '}${whole}${showFrac ? '.' + frac : ''}`
+  return digits(`${sign}${SYMBOLS[currency] ?? currency + ' '}${whole}${showFrac ? '.' + frac : ''}`)
 }
 
-/** Compact for chart axes: 1,50,000 -> 1.5L, 2,00,00,000 -> 2Cr (BDT) */
+/** Compact for chart axes: 1,50,000 -> 1.5L, 2,00,00,000 -> 2Cr (BDT). In Bangla: ১.৫ লাখ, ২ কোটি. */
 export function compactMoney(n: number, currency = 'BDT'): string {
+  const out = compactMoneyEn(n, currency)
+  if (getLang() !== 'bn') return out
+  return digits(out.replace(/Cr$/, ' কোটি').replace(/L$/, ' লাখ').replace(/k$/, ' হা.').replace(/M$/, ' মি.'))
+}
+
+function compactMoneyEn(n: number, currency: string): string {
   const abs = Math.abs(n)
   const sign = n < 0 ? '-' : ''
   if (currency === 'BDT' || currency === 'INR') {
@@ -65,7 +73,7 @@ export function isPositiveMoney(v: string) {
 export function formatDate(d: string | null | undefined, pattern = 'd MMM yyyy'): string {
   if (!d) return '—'
   try {
-    return format(parseISO(d), pattern)
+    return localDate(parseISO(d), pattern)
   } catch {
     return d
   }
@@ -73,10 +81,15 @@ export function formatDate(d: string | null | undefined, pattern = 'd MMM yyyy')
 
 export function formatMonth(key: string, pattern = 'MMM yy'): string {
   try {
-    return format(parseISO(`${key}-01`), pattern)
+    return localDate(parseISO(`${key}-01`), pattern)
   } catch {
     return key
   }
+}
+
+/** date-fns format in the interface language: Bangla month/day names and digits when in Bangla. */
+export function localDate(date: Date, pattern: string): string {
+  return getLang() === 'bn' ? digits(format(date, pattern, { locale: bn })) : format(date, pattern)
 }
 
 /** Local calendar date as YYYY-MM-DD (the user's own timezone, not UTC). */

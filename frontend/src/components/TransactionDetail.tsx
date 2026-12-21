@@ -7,14 +7,16 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { handleSubmitError } from '@/components/forms/helpers'
 import { useActions } from '@/context/actions'
+import { useAuth } from '@/context/auth'
 import { useLedgerMutations, useTransaction } from '@/services/queries'
 import { ApiError } from '@/services/api'
-import { formatDate, isReceivableSide } from '@/utils/format'
+import { formatDate, formatMoney, isReceivableSide } from '@/utils/format'
 import { clean, moneyString, toCents } from '@/utils/validation'
 import type { RepaymentBrief, Transaction } from '@/types'
 import { EntryTypeBadge } from './EntryList'
 import { ErrorState, Money, StatusBadge } from './shared'
 import { Badge, Button, ConfirmDialog, Dialog, Field, Input, Skeleton } from './ui/primitives'
+import { t, tn } from '@/i18n'
 
 const editSchema = z.object({
   amount: moneyString,
@@ -33,24 +35,24 @@ function RepaymentEditDialog({ txn, rep, onClose }: { txn: Transaction; rep: Rep
   const maxCents = toCents(txn.outstanding) + toCents(rep.amount)
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Edit repayment" description="Changes are immutably recorded in the audit trail.">
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={t('Edit repayment')} description={t('Changes are immutably recorded in the audit trail.')}>
       <form noValidate className="space-y-4" onSubmit={handleSubmit(async (v) => {
         if (toCents(v.amount) > maxCents) { setError('amount', { message: 'This would exceed the transaction amount' }); return }
         try {
           await updateRepayment.mutateAsync({ id: rep.id, amount: v.amount.trim(), repayment_date: v.repayment_date, payment_method: clean(v.payment_method) ?? null, description: clean(v.description) ?? null })
-          toast.success('Repayment updated')
+          toast.success(t('Repayment updated'))
           onClose()
         } catch (e) { handleSubmitError(e, setError) }
       })}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Amount" required htmlFor="e-amount" error={errors.amount?.message}><Input id="e-amount" inputMode="decimal" aria-invalid={!!errors.amount} {...register('amount')} /></Field>
-          <Field label="Date" required htmlFor="e-date" error={errors.repayment_date?.message}><Input id="e-date" type="date" min={txn.transaction_date} {...register('repayment_date')} /></Field>
+          <Field label={t('Amount')} required htmlFor="e-amount" error={errors.amount?.message}><Input id="e-amount" inputMode="decimal" aria-invalid={!!errors.amount} {...register('amount')} /></Field>
+          <Field label={t('Date')} required htmlFor="e-date" error={errors.repayment_date?.message}><Input id="e-date" type="date" min={txn.transaction_date} {...register('repayment_date')} /></Field>
         </div>
-        <Field label="Payment method" htmlFor="e-method"><Input id="e-method" {...register('payment_method')} /></Field>
-        <Field label="Description" htmlFor="e-desc"><Input id="e-desc" {...register('description')} /></Field>
+        <Field label={t('Payment method')} htmlFor="e-method"><Input id="e-method" {...register('payment_method')} /></Field>
+        <Field label={t('Description')} htmlFor="e-desc"><Input id="e-desc" {...register('description')} /></Field>
         <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-end sm:gap-3.5">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={isSubmitting}>Save changes</Button>
+          <Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button>
+          <Button type="submit" loading={isSubmitting}>{t('Save changes')}</Button>
         </div>
       </form>
     </Dialog>
@@ -60,98 +62,101 @@ function RepaymentEditDialog({ txn, rep, onClose }: { txn: Transaction; rep: Rep
 export function TransactionDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useTransaction(id)
   const a = useActions()
+  const { user } = useAuth()
   const { deleteLoan, deleteRepayment } = useLedgerMutations()
   const [editRep, setEditRep] = useState<RepaymentBrief | null>(null)
   const [delRep, setDelRep] = useState<RepaymentBrief | null>(null)
   const [delLoan, setDelLoan] = useState(false)
-  const t = q.data
-  const recv = t?.transaction_type === 'LENT'
-  const fullyPaid = t?.status === 'FULLY_PAID'
+  const txn = q.data
+  const recv = txn?.transaction_type === 'LENT'
+  const fullyPaid = txn?.status === 'FULLY_PAID'
 
-  const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong')
+  const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : t('Something went wrong'))
 
   return (
     <>
-      <Dialog open onOpenChange={(o) => !o && onClose()} wide title={t ? (recv ? 'Money lent' : 'Money borrowed') : 'Transaction'} description={t ? `Reference #${t.ref}` : undefined}>
+      <Dialog open onOpenChange={(o) => !o && onClose()} wide title={txn ? (recv ? t('Money lent') : t('Money borrowed')) : t('Transaction')} description={txn ? t('Reference #{ref}', { ref: txn.ref }) : undefined}>
         {q.isLoading && <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-32" /></div>}
         {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} compact />}
-        {t && (
+        {txn && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              <EntryTypeBadge type={t.transaction_type} />
-              <StatusBadge status={t.status} />
-              {t.is_overdue && <Badge tone="danger"><Clock className="h-3 w-3" /> Overdue</Badge>}
-              <Link to={`/people/${t.person_id}`} onClick={onClose} className="ml-auto text-sm font-semibold text-primary hover:underline">
-                {t.person_name}
+              <EntryTypeBadge type={txn.transaction_type} />
+              <StatusBadge status={txn.status} />
+              {txn.is_overdue && <Badge tone="danger"><Clock className="h-3 w-3" /> {t('Overdue')}</Badge>}
+              <Link to={`/people/${txn.person_id}`} onClick={onClose} className="ml-auto text-sm font-semibold text-primary hover:underline">
+                {txn.person_name}
               </Link>
             </div>
 
-            <div className="hover-shimmer-sweep interactive-card grid grid-cols-3 gap-2.5 rounded-xl border border-border/80 bg-card-elevated p-3.5 text-center shadow-sm">
+            <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-border p-4 text-center">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Original</p>
-                <p className="mt-1 font-bold text-foreground tabular text-base sm:text-lg"><Money value={t.amount} /></p>
+                <p className="text-[12px] text-muted-foreground">{t('Original')}</p>
+                <p className="display-num mt-1 text-[18px] text-foreground sm:text-[22px]"><Money value={txn.amount} /></p>
               </div>
-              <div className="border-x border-border/60">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Repaid</p>
-                <p className="mt-1 font-bold text-foreground tabular text-base sm:text-lg"><Money value={t.paid_total} /></p>
+              <div className="border-x border-border">
+                <p className="text-[12px] text-muted-foreground">{t('Repaid')}</p>
+                <p className="display-num mt-1 text-[18px] text-foreground sm:text-[22px]"><Money value={txn.paid_total} /></p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Outstanding</p>
-                <p className="mt-1 font-bold tabular text-base sm:text-lg"><Money value={t.outstanding} tone={isReceivableSide(t.transaction_type) ? 'receivable' : 'payable'} /></p>
+                <p className="text-[12px] text-muted-foreground">{t('Outstanding')}</p>
+                <p className="display-num mt-1 text-[18px] sm:text-[22px]"><Money value={txn.outstanding} tone={isReceivableSide(txn.transaction_type) ? 'receivable' : 'payable'} /></p>
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm bg-card/60 p-4 rounded-xl border border-border/60">
-              <div><dt className="text-xs text-muted-foreground">{recv ? 'Date given' : 'Date received'}</dt><dd className="font-medium text-foreground mt-0.5">{formatDate(t.transaction_date)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Expected {recv ? 'repayment' : 'return'}</dt><dd className="font-medium text-foreground mt-0.5">{formatDate(t.expected_date)}</dd></div>
-              <div className="col-span-2"><dt className="text-xs text-muted-foreground">Description</dt><dd className="font-medium text-foreground mt-0.5">{t.description || '—'}</dd></div>
-              {t.notes && <div className="col-span-2"><dt className="text-xs text-muted-foreground">Notes</dt><dd className="whitespace-pre-wrap font-medium text-foreground mt-0.5">{t.notes}</dd></div>}
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-surface p-4 text-sm">
+              <div><dt className="text-xs text-muted-foreground">{recv ? t('Date given') : t('Date received')}</dt><dd className="font-medium text-foreground mt-0.5">{formatDate(txn.transaction_date)}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">{recv ? t('Expected repayment') : t('Expected return')}</dt><dd className="font-medium text-foreground mt-0.5">{formatDate(txn.expected_date)}</dd></div>
+              <div className="col-span-2"><dt className="text-xs text-muted-foreground">{t('Description')}</dt><dd className="font-medium text-foreground mt-0.5">{txn.description || '—'}</dd></div>
+              {txn.notes && <div className="col-span-2"><dt className="text-xs text-muted-foreground">{t('Notes')}</dt><dd className="whitespace-pre-wrap font-medium text-foreground mt-0.5">{txn.notes}</dd></div>}
             </dl>
 
             <section>
               <div className="mb-2.5 flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-foreground">Repayment history ({t.repayments.length})</h4>
+                <h4 className="text-sm font-semibold text-foreground">{t('Repayment history ({count})', { count: txn.repayments.length })}</h4>
                 {!fullyPaid && (
-                  <Button size="sm" variant="secondary" onClick={() => { onClose(); a.repay({ transactionId: t.id, personId: t.person_id, direction: t.transaction_type }) }}>
-                    <HandCoins className="h-3.5 w-3.5 text-primary" /> Record repayment
+                  <Button size="sm" variant="secondary" onClick={() => { onClose(); a.repay({ transactionId: txn.id, personId: txn.person_id, direction: txn.transaction_type }) }}>
+                    <HandCoins className="h-3.5 w-3.5 text-primary" /> {t('Record repayment')}
                   </Button>
                 )}
               </div>
-              {t.repayments.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">No repayments recorded yet.</p>
+              {txn.repayments.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">{t('No repayments recorded yet.')}</p>
               ) : (
-                <ul className="divide-y divide-border/60 rounded-xl border border-border/80 bg-card/40">
-                  {t.repayments.map((r) => (
-                    <li key={r.id} className="flex items-center gap-3 px-3.5 py-3 hover:bg-card-elevated/40 transition-colors">
+                <ul className="divide-y divide-border rounded-xl border border-border">
+                  {txn.repayments.map((r) => (
+                    <li key={r.id} className="flex items-center gap-3 px-3.5 py-3 hover:bg-surface/70 transition-colors">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold"><Money value={r.amount} tone={recv ? 'receivable' : 'payable'} /></p>
+                        <p className="text-sm font-semibold"><Money value={r.amount} tone={recv ? 'receivable' : 'payable'} /></p>
                         <p className="truncate text-xs text-muted-foreground mt-0.5">{formatDate(r.repayment_date)}{r.payment_method ? ` · ${r.payment_method}` : ''}{r.description ? ` · ${r.description}` : ''}</p>
                       </div>
-                      <Button variant="ghost" size="icon" aria-label="Edit repayment" onClick={() => setEditRep(r)}><Pencil className="h-4 w-4" /></Button>
-                      <Button variant="danger-ghost" size="icon" aria-label="Delete repayment" onClick={() => setDelRep(r)}><Trash2 className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="icon" aria-label={t('Edit repayment')} onClick={() => setEditRep(r)}><Pencil className="h-4 w-4" /></Button>
+                      <Button variant="danger-ghost" size="icon" aria-label={t('Delete repayment')} onClick={() => setDelRep(r)}><Trash2 className="h-4 w-4" /></Button>
                     </li>
                   ))}
                 </ul>
               )}
             </section>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-border/80 pt-4 sm:flex-row sm:justify-between">
-              <Button variant="danger-ghost" onClick={() => setDelLoan(true)}><Trash2 className="h-4 w-4" /> Delete transaction</Button>
-              <Button variant="secondary" onClick={() => { onClose(); a.editLoan(t) }}><Pencil className="h-4 w-4" /> Edit transaction</Button>
+            <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
+              <Button variant="danger-ghost" onClick={() => setDelLoan(true)}><Trash2 className="h-4 w-4" /> {t('Delete transaction')}</Button>
+              <Button variant="secondary" onClick={() => { onClose(); a.editLoan(txn) }}><Pencil className="h-4 w-4" /> {t('Edit transaction')}</Button>
             </div>
           </div>
         )}
       </Dialog>
 
-      {t && editRep && <RepaymentEditDialog txn={t} rep={editRep} onClose={() => setEditRep(null)} />}
+      {txn && editRep && <RepaymentEditDialog txn={txn} rep={editRep} onClose={() => setEditRep(null)} />}
 
-      <ConfirmDialog open={!!delRep} onOpenChange={(o) => !o && setDelRep(null)} title="Delete this repayment?" confirmLabel="Delete repayment" loading={deleteRepayment.isPending}
-        description={<>The outstanding balance will go back up{delRep && <> by <b><Money value={delRep.amount} /></b></>}. A permanent record of the deletion is kept in the audit trail.</>}
-        onConfirm={() => delRep && deleteRepayment.mutate(delRep.id, { onSuccess: () => { toast.success('Repayment deleted'); setDelRep(null) }, onError: fail })} />
+      <ConfirmDialog open={!!delRep} onOpenChange={(o) => !o && setDelRep(null)} title={t('Delete this repayment?')} confirmLabel={t('Delete repayment')} loading={deleteRepayment.isPending}
+        description={delRep ? t('The outstanding balance will go back up by {amount}. A permanent record of the deletion is kept in the audit trail.', { amount: formatMoney(delRep.amount, user?.currency) }) : ''}
+        onConfirm={() => delRep && deleteRepayment.mutate(delRep.id, { onSuccess: () => { toast.success(t('Repayment deleted')); setDelRep(null) }, onError: fail })} />
 
-      <ConfirmDialog open={delLoan} onOpenChange={setDelLoan} title="Delete this transaction?" confirmLabel="Delete transaction" loading={deleteLoan.isPending}
-        description={<>This removes the transaction{t && t.repayments.length > 0 ? <> and its <b>{t.repayments.length}</b> repayment{t.repayments.length === 1 ? '' : 's'}</> : ''} from your balances and reports. A full snapshot is kept in the audit trail.</>}
-        onConfirm={() => deleteLoan.mutate(id, { onSuccess: () => { toast.success('Transaction deleted'); setDelLoan(false); onClose() }, onError: fail })} />
+      <ConfirmDialog open={delLoan} onOpenChange={setDelLoan} title={t('Delete this transaction?')} confirmLabel={t('Delete transaction')} loading={deleteLoan.isPending}
+        description={txn && txn.repayments.length > 0
+          ? tn(txn.repayments.length, 'This removes the transaction and its {count} repayment from your balances and reports. A full snapshot is kept in the audit trail.', 'This removes the transaction and its {count} repayments from your balances and reports. A full snapshot is kept in the audit trail.')
+          : t('This removes the transaction from your balances and reports. A full snapshot is kept in the audit trail.')}
+        onConfirm={() => deleteLoan.mutate(id, { onSuccess: () => { toast.success(t('Transaction deleted')); setDelLoan(false); onClose() }, onError: fail })} />
     </>
   )
 }

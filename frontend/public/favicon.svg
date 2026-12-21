@@ -2,9 +2,9 @@
   <!-- Howlat brand mark. Geometry mirrors src/components/Logo.tsx (48x48 grid). -->
   <defs>
     <linearGradient id="f" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#60A5FA"/>
-      <stop offset=".45" stop-color="#3B82F6"/>
-      <stop offset="1" stop-color="#1D4ED8"/>
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset=".45" stop-color="#059669"/>
+      <stop offset="1" stop-color="#064E3B"/>
     </linearGradient>
     <radialGradient id="s" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(9 4) rotate(58) scale(44)">
       <stop offset="0" stop-color="#fff" stop-opacity=".3"/>

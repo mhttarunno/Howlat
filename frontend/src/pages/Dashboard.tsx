@@ -1,97 +1,182 @@
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, HandCoins, Scale, UserPlus } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { digits, t, tn } from '@/i18n'
+import {
+  Activity, AlertTriangle, ArrowDownLeft, ArrowUpRight, BarChart3, CalendarClock, CheckCircle2, CircleDollarSign, Clock3,
+  HandCoins, PieChart, Scale, UserPlus, Users,
+} from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ActivityChart, BreakdownChart, FlowChart, RepaymentChart } from '@/components/charts'
+import { ActivityChart, BreakdownChart, C, FlowChart, MiniBars, RepaymentChart } from '@/components/charts'
 import { EntryRow } from '@/components/EntryList'
-import { Avatar, EmptyState, ErrorState, ListSkeleton, Money, PageHeader } from '@/components/shared'
-import { Button, Card, CardHeader, Skeleton } from '@/components/ui/primitives'
+import { AnimatedMoney, Avatar, EmptyState, ErrorState, ListSkeleton, Money, PageHeader } from '@/components/shared'
+import { Button, Card, CardHeader, Select, Skeleton } from '@/components/ui/primitives'
 import { useActions } from '@/context/actions'
 import { useAuth } from '@/context/auth'
 import { cn } from '@/lib/utils'
-import { useCharts, useRecent, useSummary } from '@/services/queries'
-import type { DashboardSummary, PersonBalanceRow } from '@/types'
+import { useCharts, useNotifications, useRecent, useSummary } from '@/services/queries'
+import type { DashboardSummary, MonthFlow, PersonBalanceRow } from '@/types'
+import { chartNum, formatDate } from '@/utils/format'
 
-function SummaryCard({ label, value, tone, icon, hint, className }: { label: string; value: string; tone: 'receivable' | 'payable' | 'none'; icon: ReactNode; hint?: string; className?: string }) {
+function greeting(d: Date) {
+  const h = d.getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
+
+/** Whole-number percentage of part / whole, or null when there is nothing to measure. */
+function percent(part: number, whole: number) {
+  if (!(whole > 0)) return null
+  return Math.round((part / whole) * 100)
+}
+
+/* ───────── KPI cards ───────── */
+
+function Kpi({ label, icon, value, sub, bars, color, to }: { label: string; icon: ReactNode; value: ReactNode; sub: ReactNode; bars?: number[]; color: string; to: string }) {
   return (
-    <Card className={cn(
-      'group interactive-card p-4 hover:border-primary/45 hover:shadow-glow transition-all duration-200',
-      className,
-    )}>
-      <div className="flex min-h-9 items-start justify-between gap-2 sm:min-h-0 sm:items-center">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground group-hover:text-foreground transition-colors">{label}</p>
-        <span className={cn(
-          'flex h-7 w-7 items-center justify-center rounded-lg border shadow-sm group-hover:scale-110 group-hover:rotate-3 transition-transform duration-200',
-          tone === 'receivable' ? 'bg-success-soft text-success border-success/25' :
-          tone === 'payable' ? 'bg-warning-soft text-warning border-warning/25' :
-          'bg-card-elevated text-muted-foreground border-border',
-        )}>
+    <Link to={to} aria-label={t('{label}: open details', { label })} className="group block rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Card className="interactive-card h-full p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[13px] font-medium text-foreground">{t(label)}</p>
+        <span
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg [&>svg]:h-4 [&>svg]:w-4"
+          style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}
+          data-kpi-icon>
           {icon}
         </span>
       </div>
-      <p className="mt-2 text-[22px] font-bold tracking-tight text-foreground sm:text-2xl tabular group-hover:text-primary transition-colors duration-200">
-        <Money value={value} tone={tone === 'none' ? undefined : tone} />
-      </p>
-      {hint && <p className="mt-1 text-xs text-text-muted">{hint}</p>}
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="display-num truncate text-[24px] leading-none text-foreground sm:text-[28px]">{value}</p>
+          <p className="mt-2 text-[12px] text-muted-foreground">{sub}</p>
+        </div>
+        {bars && <MiniBars values={bars} color={color} className="hidden shrink-0 sm:block" />}
+      </div>
+    </Card>
+    </Link>
+  )
+}
+
+function KpiRow({ s, months }: { s: DashboardSummary; months?: MonthFlow[] }) {
+  const recv = s.position === 'NET_RECEIVABLE'
+  const pay = s.position === 'NET_PAYABLE'
+  const series = (k: 'lent' | 'borrowed' | 'received') => months?.slice(-12).map((m) => chartNum(m[k]))
+  const overdue = s.overdue_receivables + s.overdue_payables
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Kpi label={t('Owed to you')} icon={<ArrowUpRight />} value={<AnimatedMoney value={s.outstanding_receivable} className="font-semibold" />}
+        sub={t('{count} open · owed to you', { count: s.open_receivables })} bars={series('lent')} color={C.receivable} to="/money-given" />
+      <Kpi label={t('You owe')} icon={<ArrowDownLeft />} value={<AnimatedMoney value={s.outstanding_payable} className="font-semibold" />}
+        sub={t('{count} open · you owe', { count: s.open_payables })} bars={series('borrowed')} color={C.payable} to="/money-received" />
+      <Kpi label={t('Net position')} icon={<Scale />} value={<AnimatedMoney value={s.net_position} sign className="font-semibold" />}
+        sub={<span className={cn('font-medium', recv ? 'text-success' : pay ? 'text-warning' : 'text-foreground')}>{recv ? t('Net receivable') : pay ? t('Net payable') : t('All settled')}</span>}
+        bars={series('received')} color={C.lent} to="/reports" />
+      <Kpi label={t('Overdue')} icon={<Clock3 />} color="var(--danger)" to="/transactions?overdue=true" value={<span className="tabular">{digits(overdue)}</span>}
+        sub={overdue ? <span className="font-medium text-danger">{t('Past their expected date')}</span> : 'Nothing past due'} />
+    </div>
+  )
+}
+
+/* ───────── Charts ───────── */
+
+function FlowCard({ s, months, setMonths, charts }: { s: DashboardSummary; months: number; setMonths: (m: number) => void; charts: ReturnType<typeof useCharts> }) {
+  const totals: [string, string, string][] = [['Lent', s.total_lent, C.lent], ['Borrowed', s.total_borrowed, C.borrowed], ['Received back', s.total_received_back, C.received], ['Returned', s.total_returned, C.returned]]
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader
+        icon={<BarChart3 />}
+        title={t('Money flow')}
+        subtitle={t('Money you lent and borrowed each month.')}
+        action={
+          <Select aria-label={t('Chart period')} value={String(months)} onChange={(e) => setMonths(Number(e.target.value))} className="h-8 w-auto text-[13px]">
+            <option value="6">{t('Last 6 months')}</option>
+            <option value="12">{t('Last 12 months')}</option>
+          </Select>
+        }
+      />
+      <dl className="mx-5 mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border px-4 py-3 sm:grid-cols-4">
+        {totals.map(([label, v, color]) => (
+          <div key={label}>
+            <dt className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />{t(label)} <span className="text-text-muted">{t('· all time')}</span></dt>
+            <dd className="mt-0.5 text-[15px] font-semibold text-foreground"><Money value={v} className="font-semibold" /></dd>
+          </div>
+        ))}
+      </dl>
+      <div className="px-2 pb-4 pt-3 sm:px-3">
+        {charts.isLoading ? <Skeleton className="mx-2 h-[260px]" /> : charts.error ? <ErrorState error={charts.error} onRetry={() => charts.refetch()} compact /> : charts.data && <FlowChart months={charts.data.months} />}
+      </div>
     </Card>
   )
 }
 
-function NetPosition({ s }: { s: DashboardSummary }) {
-  const { user } = useAuth()
-  const recv = s.position === 'NET_RECEIVABLE'
-  const pay = s.position === 'NET_PAYABLE'
+function SplitCard({ charts }: { charts: ReturnType<typeof useCharts> }) {
+  const d = charts.data
+  const r = d ? chartNum(d.receivable) : 0
+  const p = d ? chartNum(d.payable) : 0
+  const rows: [string, string, number | null, string][] = d ? [
+    ['Owed to you', d.receivable, percent(r, r + p), C.receivable],
+    ['You owe', d.payable, percent(p, r + p), C.payable],
+  ] : []
   return (
-    <Card elevated className={cn(
-      'relative overflow-hidden p-6 sm:p-7 bg-gradient-to-br from-white/[0.08] via-card-elevated/90 to-card/80 border border-white/[0.14] shadow-elevated backdrop-blur-2xl supports-[backdrop-filter]:saturate-[140%] interactive-card',
-      recv && 'border-success/40 shadow-[0_8px_32px_rgba(16,185,129,0.18)]',
-      pay && 'border-warning/40 shadow-[0_8px_32px_rgba(245,158,11,0.18)]',
-    )}>
-      {/* Traveling luxury glass shimmer reflection */}
-      <div className="shimmer-sweep" aria-hidden />
-
-      {/* Delicate top illuminated highlight */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
-      />
-      {/* Ambient background glow & radial light reflection */}
-      <div
-        aria-hidden
-        className={cn(
-          'pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full blur-3xl opacity-35 transition-all animate-pulse-glow',
-          recv ? 'bg-success' : pay ? 'bg-warning' : 'bg-primary',
+    <Card className="flex flex-col">
+      <CardHeader icon={<PieChart />} title={t('Receivable vs payable')} subtitle={t('What is still outstanding right now.')} />
+      <div className="flex flex-1 flex-col justify-center px-5 pb-5 pt-2">
+        {charts.isLoading ? <Skeleton className="h-[220px]" /> : charts.error ? <ErrorState error={charts.error} onRetry={() => charts.refetch()} compact /> : d && (
+          <>
+            <BreakdownChart receivable={d.receivable} payable={d.payable} height={210} legend={false}
+              center={<><p className="display-num text-[20px] leading-tight text-foreground"><AnimatedMoney value={(r + p).toFixed(2)} className="font-semibold" /></p><p className="text-[12px] text-muted-foreground">{t('Outstanding')}</p></>} />
+            {r + p > 0 && (
+              <ul className="mt-2 space-y-2.5">
+                {rows.map(([label, v, pc, color]) => (
+                  <li key={label} className="flex items-center gap-3 text-[13px]">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />
+                    <span className="flex-1 text-foreground">{t(label)}</span>
+                    <Money value={v} className="font-semibold text-foreground" />
+                    <span className="w-10 text-right tabular text-muted-foreground">{digits(pc ?? 0)}%</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
-      />
+      </div>
+    </Card>
+  )
+}
 
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-5">
-        <div className="flex items-center gap-4">
-          <span className={cn(
-            'flex h-12 w-12 items-center justify-center rounded-xl border shadow-sm backdrop-blur-md transition-transform hover:scale-105 duration-200',
-            recv ? 'bg-success-soft text-success border-success/30' :
-            pay ? 'bg-warning-soft text-warning border-warning/30' :
-            'bg-card-elevated text-muted-foreground border-border',
-          )}>
-            <Scale className="h-6 w-6" />
-          </span>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Net Ledger Position</p>
-            <p className="text-2xl font-extrabold tracking-tight text-foreground sm:text-[30px] tabular">
-              <Money value={s.net_position} tone="auto" sign />
-            </p>
-          </div>
-        </div>
-        <div className="max-w-xs text-sm text-muted-foreground">
-          <p className={cn(
-            'font-bold text-sm tracking-tight',
-            recv ? 'text-success' : pay ? 'text-warning' : 'text-foreground',
-          )}>
-            {recv ? 'Net receivable' : pay ? 'Net payable' : 'All settled'}
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            {recv ? 'Overall, others owe you more than you owe.' : pay ? 'Overall, you owe more than others owe you.' : 'Nothing is outstanding either way.'}
-          </p>
-          <p className="mt-1.5 text-[11px] text-text-muted">Formula: Total Receivable − Total Payable ({user?.currency ?? 'BDT'})</p>
-        </div>
+/* ───────── Side lists ───────── */
+
+function UpcomingCard() {
+  const notes = useNotifications()
+  const items = notes.data?.items.slice(0, 4) ?? []
+  return (
+    <Card>
+      <CardHeader icon={<CalendarClock />} title={t('Upcoming repayments')} action={<Button variant="secondary" size="sm" asChild><Link to="/transactions">{t('View all')}</Link></Button>} />
+      <div className="px-5 pb-4 pt-3">
+        {notes.isLoading ? <Skeleton className="h-28" /> : items.length === 0 ? (
+          <p className="py-6 text-center text-[13px] text-muted-foreground">{t('No upcoming or overdue repayments.')}</p>
+        ) : (
+          <ol className="relative">
+            {items.map((n, i) => (
+              <li key={n.transaction_id} className="relative flex items-start gap-3 pb-4 last:pb-0">
+                <div className="w-12 shrink-0 text-[12px] leading-tight text-muted-foreground">
+                  <p className="font-medium text-foreground">{formatDate(n.expected_date, 'MMM d')}</p>
+                  <p>{formatDate(n.expected_date, 'EEE')}</p>
+                </div>
+                <div className="relative flex flex-col items-center self-stretch">
+                  <span className={cn('mt-1 h-2.5 w-2.5 rounded-full ring-4 ring-card', n.kind === 'OVERDUE' ? 'bg-danger' : 'bg-foreground')} />
+                  {i < items.length - 1 && <span className="mt-1 w-px flex-1 bg-border" />}
+                </div>
+                <Link to={`/people/${n.person_id}`} className="min-w-0 flex-1 hover:underline">
+                  <p className="truncate text-[13px] font-medium text-foreground">
+                    {n.direction === 'RECEIVABLE' ? t('{name} repays you', { name: n.person_name }) : t('You repay {name}', { name: n.person_name })}
+                  </p>
+                  <p className="truncate text-[12px] text-muted-foreground">
+                    <Money value={n.outstanding} /> · {n.kind === 'OVERDUE' ? t('{days}d overdue', { days: n.days }) : n.days === 0 ? t('due today') : t('in {days}d', { days: n.days })}
+                  </p>
+                </Link>
+                <Avatar name={n.person_name} size={26} />
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
     </Card>
   )
@@ -100,22 +185,17 @@ function NetPosition({ s }: { s: DashboardSummary }) {
 function BalanceList({ title, rows, tone, empty }: { title: string; rows: PersonBalanceRow[]; tone: 'receivable' | 'payable'; empty: string }) {
   return (
     <div>
-      <p className={cn(
-        'mb-1.5 px-4 pt-3 text-[11px] font-bold uppercase tracking-wider sm:px-5',
-        tone === 'receivable' ? 'text-success' : 'text-warning',
-      )}>
-        {title}
-      </p>
+      <p className="px-5 pb-1 pt-3 text-[12px] font-medium text-muted-foreground">{title}</p>
       {rows.length === 0 ? (
-        <p className="px-4 pb-4 text-xs text-muted-foreground sm:px-5">{empty}</p>
+        <p className="px-5 pb-2 text-xs text-text-muted">{empty}</p>
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul>
           {rows.map((r) => (
             <li key={r.person_id}>
-              <Link to={`/people/${r.person_id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-card-elevated/50 transition-colors sm:px-5">
-                <Avatar name={r.name} size={32} />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{r.name}</span>
-                <Money value={tone === 'receivable' ? r.receivable : r.payable} tone={tone} className="text-sm font-bold" />
+              <Link to={`/people/${r.person_id}`} className="flex items-center gap-3 px-5 py-2 transition-colors hover:bg-surface">
+                <Avatar name={r.name} size={28} />
+                <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{r.name}</span>
+                <Money value={tone === 'receivable' ? r.receivable : r.payable} tone={tone} className="text-[13px] font-semibold" />
               </Link>
             </li>
           ))}
@@ -125,11 +205,23 @@ function BalanceList({ title, rows, tone, empty }: { title: string; rows: Person
   )
 }
 
-function ChartCard({ title, subtitle, loading, error, retry, children }: { title: string; subtitle: string; loading: boolean; error: unknown; retry: () => void; children: ReactNode }) {
+function BalancesCard({ s }: { s: DashboardSummary }) {
   return (
-    <Card className="hover:border-border-hover/40 transition-colors">
-      <CardHeader title={title} subtitle={subtitle} />
-      <div className="px-2 pb-4 pt-3 sm:px-4">
+    <Card className="pb-3">
+      <CardHeader icon={<Users />} title={t('Outstanding balances')} action={<Button variant="secondary" size="sm" asChild><Link to="/people">{t('View all')}</Link></Button>} />
+      <BalanceList title={t('They owe you')} rows={s.top_receivables.slice(0, 3)} tone="receivable" empty={t('Nobody owes you anything.')} />
+      <BalanceList title={t('You owe')} rows={s.top_payables.slice(0, 3)} tone="payable" empty={t('You don\'t owe anyone.')} />
+    </Card>
+  )
+}
+
+function ChartCard({ icon, title, subtitle, loading, error, retry, children }: {
+  icon: ReactNode; title: string; subtitle: string; loading: boolean; error: unknown; retry: () => void; children: ReactNode
+}) {
+  return (
+    <Card>
+      <CardHeader icon={icon} title={title} subtitle={subtitle} action={<Button variant="secondary" size="sm" asChild><Link to="/reports">{t('Reports')}</Link></Button>} />
+      <div className="px-2 pb-4 pt-3 sm:px-3">
         {loading ? <Skeleton className="mx-2 h-[260px]" /> : error ? <ErrorState error={error} onRetry={retry} compact /> : children}
       </div>
     </Card>
@@ -139,52 +231,53 @@ function ChartCard({ title, subtitle, loading, error, retry, children }: { title
 export function DashboardPage() {
   const { user } = useAuth()
   const a = useActions()
+  const [now] = useState(() => new Date())
+  const [months, setMonths] = useState(12)
   const summary = useSummary()
-  const charts = useCharts(12)
+  const charts = useCharts(months)
   const recent = useRecent(8)
   const s = summary.data
   const noData = s && s.total_lent === '0.00' && s.total_borrowed === '0.00'
 
   return (
     <>
+      <section className="ink relative mb-5 overflow-hidden rounded-card border border-border px-5 py-6 sm:px-7 sm:py-7">
+        {/* soft emerald glow + faint ledger rules, purely decorative */}
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full bg-primary/25 blur-3xl" />
+        <div aria-hidden className="ledger-lines pointer-events-none absolute inset-0 opacity-60" />
       <PageHeader
-        title={`Hello, ${user?.full_name.split(' ')[0] ?? ''}`}
-        subtitle="Here's where every taka stands today."
+        className="relative mb-0"
+        eyebrow={`${t(greeting(now))} 👋 · ${formatDate(now.toISOString(), 'EEEE, d MMMM')}`}
+        title={t('Hello, {name}', { name: user?.full_name.split(' ')[0] ?? '' })}
+        subtitle={t('Here\'s your ledger overview: what\'s owed, in both directions.')}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => a.newLoan('LENT')}><ArrowUpRight className="h-4 w-4 text-warning" /> {t('Give money')}</Button>
+            <Button variant="secondary" onClick={() => a.newLoan('BORROWED')}><ArrowDownLeft className="h-4 w-4 text-success" /> {t('Receive money')}</Button>
+            <Button onClick={() => a.repay()}><HandCoins className="h-4 w-4" /> {t('Record repayment')}</Button>
+          </>
+        }
       />
-
-      {/* Quick Action Ribbon */}
-      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
-        <Button variant="secondary" className="hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-150" onClick={() => a.newLoan('LENT')}>
-          <ArrowUpRight className="h-4 w-4 text-warning" /> Give money
-        </Button>
-        <Button variant="secondary" className="hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-150" onClick={() => a.newLoan('BORROWED')}>
-          <ArrowDownLeft className="h-4 w-4 text-success" /> Receive money
-        </Button>
-        <Button variant="secondary" className="hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-150" onClick={() => a.repay()}>
-          <HandCoins className="h-4 w-4 text-primary" /> Record repayment
-        </Button>
-        <Button variant="secondary" className="hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-150" onClick={() => a.addPerson()}>
-          <UserPlus className="h-4 w-4 text-muted-foreground" /> Add person
-        </Button>
-      </div>
+      </section>
 
       {summary.isError ? (
         <Card><ErrorState error={summary.error} onRetry={() => summary.refetch()} /></Card>
       ) : !s ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[106px]" />)}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[118px]" />)}
         </div>
       ) : (
         <div className="space-y-4">
           {noData && (
             <Card>
               <EmptyState
-                title="Record your first transaction"
-                body="Add a person, then record money you gave or received. Your balances and charts appear here automatically."
+                icon={<CircleDollarSign className="h-5 w-5" />}
+                title={t('Record your first transaction')}
+                body={t('Add a person, then record money you gave or received. Your balances and charts appear here automatically.')}
                 action={
                   <div className="flex flex-wrap justify-center gap-2">
-                    <Button onClick={() => a.addPerson()}><UserPlus className="h-4 w-4" /> Add a person</Button>
-                    <Button variant="secondary" onClick={() => a.newLoan('LENT')}>Give money</Button>
+                    <Button onClick={() => a.addPerson()}><UserPlus className="h-4 w-4" /> {t('Add a person')}</Button>
+                    <Button variant="secondary" onClick={() => a.newLoan('LENT')}>{t('Give money')}</Button>
                   </div>
                 }
               />
@@ -192,95 +285,62 @@ export function DashboardPage() {
           )}
 
           {(s.overdue_receivables > 0 || s.overdue_payables > 0) && (
-            <div role="status" className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3.5 text-sm text-foreground shadow-sm">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-              <p className="leading-relaxed">
+            <div role="status" className="flex items-start gap-3 rounded-card border border-border bg-card px-4 py-3 text-[13px] text-foreground shadow-card">
+              <span className="animate-soft-ping flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-danger-soft text-danger"><AlertTriangle className="h-3.5 w-3.5" /></span>
+              <p className="pt-0.5 leading-relaxed">
                 {s.overdue_receivables > 0 && (
-                  <>
-                    <b className="text-danger">{s.overdue_receivables}</b> overdue {s.overdue_receivables === 1 ? 'repayment is' : 'repayments are'} owed to you.{' '}
-                  </>
+                  <>{tn(s.overdue_receivables, '{count} overdue repayment is owed to you.', '{count} overdue repayments are owed to you.')}{' '}</>
                 )}
                 {s.overdue_payables > 0 && (
-                  <>
-                    <b className="text-danger">{s.overdue_payables}</b> overdue {s.overdue_payables === 1 ? 'payment' : 'payments'} you owe.{' '}
-                  </>
+                  <>{tn(s.overdue_payables, '{count} overdue payment you owe.', '{count} overdue payments you owe.')}{' '}</>
                 )}
-                <Link to="/transactions?overdue=true" className="font-semibold text-danger underline hover:opacity-80 transition-opacity">
-                  View overdue
-                </Link>
+                <Link to="/transactions?overdue=true" className="font-semibold underline underline-offset-2">{t('View overdue')}</Link>
               </p>
             </div>
           )}
 
-          <NetPosition s={s} />
+          <KpiRow s={s} months={charts.data?.months} />
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-            <SummaryCard className="animate-fade-in-up stagger-1" label="Outstanding receivable" value={s.outstanding_receivable} tone="receivable" icon={<ArrowUpRight className="h-4 w-4" />} hint={`${s.open_receivables} open · owed to you`} />
-            <SummaryCard className="animate-fade-in-up stagger-2" label="Outstanding payable" value={s.outstanding_payable} tone="payable" icon={<ArrowDownLeft className="h-4 w-4" />} hint={`${s.open_payables} open · you owe`} />
-            <SummaryCard className="animate-fade-in-up stagger-3" label="Total money lent" value={s.total_lent} tone="receivable" icon={<ArrowUpRight className="h-4 w-4" />} hint="All time" />
-            <SummaryCard className="animate-fade-in-up stagger-4" label="Total money borrowed" value={s.total_borrowed} tone="payable" icon={<ArrowDownLeft className="h-4 w-4" />} hint="All time" />
-            <SummaryCard className="animate-fade-in-up stagger-5" label="Received back" value={s.total_received_back} tone="receivable" icon={<HandCoins className="h-4 w-4" />} hint="Repaid to you" />
-            <SummaryCard className="animate-fade-in-up stagger-6" label="Returned to others" value={s.total_returned} tone="payable" icon={<HandCoins className="h-4 w-4" />} hint="Repaid by you" />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <FlowCard s={s} months={months} setMonths={setMonths} charts={charts} />
+            <SplitCard charts={charts} />
           </div>
         </div>
       )}
 
-      {/* Analytics Charts */}
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <div className="animate-fade-in-up stagger-3">
-          <ChartCard title="Lent vs borrowed" subtitle="Last 12 months" loading={charts.isLoading} error={charts.error} retry={() => charts.refetch()}>
-            {charts.data && <FlowChart months={charts.data.months} />}
-          </ChartCard>
-        </div>
-        <div className="animate-fade-in-up stagger-4">
-          <ChartCard title="Repayment activity" subtitle="Money received back vs returned, by month" loading={charts.isLoading} error={charts.error} retry={() => charts.refetch()}>
-            {charts.data && <RepaymentChart months={charts.data.months} />}
-          </ChartCard>
-        </div>
-        <div className="animate-fade-in-up stagger-5">
-          <ChartCard title="Receivable vs payable" subtitle="What is still outstanding right now" loading={charts.isLoading} error={charts.error} retry={() => charts.refetch()}>
-            {charts.data && <BreakdownChart receivable={charts.data.receivable} payable={charts.data.payable} />}
-          </ChartCard>
-        </div>
-        <div className="animate-fade-in-up stagger-6">
-          <ChartCard title="Transaction activity" subtitle="Loans and repayments recorded per month" loading={charts.isLoading} error={charts.error} retry={() => charts.refetch()}>
-            {charts.data && <ActivityChart months={charts.data.months} />}
-          </ChartCard>
-        </div>
-      </div>
-
-      {/* Activity & Outstanding Cards */}
-      <div className="mt-6 grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
           <CardHeader
-            title="Recent activity"
-            subtitle="Latest recorded transactions and repayments"
-            action={<Button asChild variant="ghost" size="sm"><Link to="/transactions">View all</Link></Button>}
+            icon={<Activity />}
+            title={t('Recent activity')}
+            subtitle={t('Latest recorded transactions and repayments.')}
+            action={<Button variant="secondary" size="sm" asChild><Link to="/transactions">{t('View all')}</Link></Button>}
           />
-          <div className="mt-2">
+          <div className="mt-3 pb-2">
             {recent.isLoading ? (
               <ListSkeleton rows={5} />
             ) : recent.isError ? (
               <ErrorState error={recent.error} onRetry={() => recent.refetch()} compact />
             ) : recent.data?.items.length ? (
-              <ul className="divide-y divide-border/60">{recent.data.items.map((e) => <EntryRow key={e.id} e={e} />)}</ul>
+              <ul className="divide-y divide-border border-t border-border">{recent.data.items.map((e) => <EntryRow key={e.id} e={e} />)}</ul>
             ) : (
-              <EmptyState title="No activity yet" body="Transactions you record will show up here." />
+              <EmptyState icon={<CheckCircle2 className="h-5 w-5" />} title={t('No activity yet')} body={t('Transactions you record will show up here.')} />
             )}
           </div>
         </Card>
-        <Card className="lg:col-span-2">
-          <CardHeader title="Outstanding balances" subtitle="Highest open amounts" />
-          {!s ? (
-            <div className="p-4"><Skeleton className="h-40" /></div>
-          ) : (
-            <div className="pb-2">
-              <BalanceList title="They owe you" rows={s.top_receivables} tone="receivable" empty="Nobody owes you anything." />
-              <div className="border-t border-border/60" />
-              <BalanceList title="You owe" rows={s.top_payables} tone="payable" empty="You don't owe anyone." />
-            </div>
-          )}
-        </Card>
+        <div className="space-y-4">
+          <UpcomingCard />
+          {s && !summary.isError && <BalancesCard s={s} />}
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <ChartCard icon={<HandCoins />} title={t('Repayment activity')} subtitle={t('Money received back vs returned, by month.')} loading={charts.isLoading} error={charts.error} retry={() => charts.refetch()}>
+          {charts.data && <RepaymentChart months={charts.data.months} />}
+        </ChartCard>
+        <ChartCard icon={<BarChart3 />} title={t('Transaction activity')} subtitle={t('Loans and repayments recorded per month.')} loading={charts.isLoading} error={charts.error} retry={() => charts.refetch()}>
+          {charts.data && <ActivityChart months={charts.data.months} />}
+        </ChartCard>
       </div>
     </>
   )

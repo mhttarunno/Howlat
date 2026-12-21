@@ -1,15 +1,27 @@
+import { t } from '@/i18n'
 const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 const TOKEN_KEY = 'howlat.token'
 
+/**
+ * The session token lives in localStorage when the user chose "Remember me" (survives browser restarts),
+ * otherwise in sessionStorage (ends when the browser closes).
+ */
 export const tokenStore = {
   get(): string | null {
-    try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
+    try { return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY) } catch { return null }
   },
-  set(t: string) {
-    try { localStorage.setItem(TOKEN_KEY, t) } catch { /* private mode */ }
+  /** True unless the current session was started without "Remember me". */
+  isPersistent(): boolean {
+    try { return sessionStorage.getItem(TOKEN_KEY) === null } catch { return true }
+  },
+  set(t: string, persist?: boolean) {
+    try {
+      if (persist ?? tokenStore.isPersistent()) { localStorage.setItem(TOKEN_KEY, t); sessionStorage.removeItem(TOKEN_KEY) }
+      else { sessionStorage.setItem(TOKEN_KEY, t); localStorage.removeItem(TOKEN_KEY) }
+    } catch { /* private mode */ }
   },
   clear() {
-    try { localStorage.removeItem(TOKEN_KEY) } catch { /* ignore */ }
+    try { localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY) } catch { /* ignore */ }
   },
 }
 
@@ -58,7 +70,7 @@ async function request(method: string, path: string, opts: { body?: unknown; par
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     })
   } catch {
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.", 'network')
+    throw new ApiError(0, t("Can't reach the server. Check your connection and try again."), 'network')
   }
 
   if (!res.ok) {
@@ -69,10 +81,11 @@ async function request(method: string, path: string, opts: { body?: unknown; par
       const data = await res.json()
       if (typeof data.detail === 'string') detail = data.detail
       if (data.code) code = data.code
-      if (Array.isArray(data.errors)) for (const e of data.errors) if (e.field) fields[e.field] = e.message
+      if (Array.isArray(data.errors)) for (const e of data.errors) if (e.field) fields[e.field] = t(e.message)
     } catch { /* non-JSON error body */ }
     if (res.status === 401 && opts.auth !== false) onUnauthorized?.()
-    throw new ApiError(res.status, detail, code, fields)
+    // Server messages are English; show the Bangla version when the interface is in Bangla.
+    throw new ApiError(res.status, t(detail), code, fields)
   }
   return res
 }

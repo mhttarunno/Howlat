@@ -33,7 +33,7 @@ interface MarkProps {
   /** Rendered edge length in px. */
   size?: number
   /**
-   * `tile` — white monogram on the sapphire brand tile (primary, default).
+   * `tile` — white monogram on the emerald brand tile (primary, default).
    * `glyph` — frameless monogram in `currentColor`, for single-colour contexts.
    */
   variant?: 'tile' | 'glyph'
@@ -67,9 +67,9 @@ export function HowlatMark({ size = 36, variant = 'tile', title, className }: Ma
     >
       <defs>
         <linearGradient id={fill} x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#60A5FA" />
-          <stop offset="0.45" stopColor="#3B82F6" />
-          <stop offset="1" stopColor="#1D4ED8" />
+          <stop offset="0" stopColor="#34D399" />
+          <stop offset="0.45" stopColor="#059669" />
+          <stop offset="1" stopColor="#064E3B" />
         </linearGradient>
         <radialGradient id={sheen} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse"
           gradientTransform="translate(9 4) rotate(58) scale(44)">
@@ -107,7 +107,7 @@ export function HowlatLogo({
 }: LogoProps) {
   return (
     <span className={cn('flex items-center gap-2.5', className)}>
-      <HowlatMark size={size} className="shrink-0 shadow-[0_2px_10px_rgba(29,78,216,0.35)]" />
+      <HowlatMark size={size} className="shrink-0 shadow-[0_4px_12px_-4px_rgba(5,150,105,0.55)]" />
       <span className="flex flex-col justify-center">
         <span
           className={cn('font-extrabold leading-none tracking-[-0.03em] text-foreground', wordClassName)}

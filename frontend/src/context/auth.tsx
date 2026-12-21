@@ -6,11 +6,12 @@ import type { TokenOut, User } from '@/types'
 interface AuthState {
   user: User | null
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
+  /** `remember` (default true) keeps the session after the browser closes. */
+  login: (email: string, password: string, remember?: boolean) => Promise<void>
   register: (email: string, password: string, fullName: string) => Promise<void>
   logout: () => Promise<void>
   setUser: (u: User) => void
-  adoptToken: (t: TokenOut) => void
+  adoptToken: (t: TokenOut, remember?: boolean) => void
 }
 
 const Ctx = createContext<AuthState | null>(null)
@@ -41,9 +42,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true }
   }, [])
 
-  const adoptToken = useCallback((t: TokenOut) => {
+  const adoptToken = useCallback((t: TokenOut, remember?: boolean) => {
     qc.clear()
-    tokenStore.set(t.access_token)
+    tokenStore.set(t.access_token, remember)
     setUser(t.user)
   }, [qc])
 
@@ -52,9 +53,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     setUser,
     adoptToken,
-    login: async (email, password) => adoptToken(await api.post<TokenOut>('/auth/login', { email, password }, undefined, false)),
+    login: async (email, password, remember = true) => adoptToken(await api.post<TokenOut>('/auth/login', { email, password }, undefined, false), remember),
     register: async (email, password, fullName) =>
-      adoptToken(await api.post<TokenOut>('/auth/register', { email, password, full_name: fullName }, undefined, false)),
+      adoptToken(await api.post<TokenOut>('/auth/register', { email, password, full_name: fullName }, undefined, false), true),
     logout: async () => {
       try { await api.post('/auth/logout') } catch { /* token may already be invalid */ }
       clearSession()
