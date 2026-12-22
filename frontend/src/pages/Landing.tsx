@@ -220,6 +220,9 @@ export function LandingPage() {
             <Link to="/register" className="hover:text-foreground">{t('Create account')}</Link>
           </div>
         </div>
+        <p className="mx-auto mt-6 max-w-6xl text-center text-[12px] text-muted-foreground">
+          © 2026 NOCTECH LABS · Released under the MIT License
+        </p>
       </footer>
     </div>
   )

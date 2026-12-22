@@ -816,4 +816,6 @@ This project is distributed under the **MIT License**. Feel free to use, customi
 
 <div align="center">
   <sub>Built with precision for flawless financial bookkeeping.</sub>
+  <br />
+  <sub>© 2026 NOCTECH LABS · Released under the MIT License</sub>
 </div>
